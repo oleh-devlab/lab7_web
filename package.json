@@ -1,0 +1,14 @@
+{
+  "name": "lab7_web",
+  "version": "1.0.0",
+  "description": "Сервіс інвентаризації на Express.js 5 і PostgreSQL",
+  "license": "ISC",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}
