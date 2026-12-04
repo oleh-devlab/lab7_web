@@ -1,19 +1,37 @@
 import express from 'express';
 import { db } from './db.js';
+import { errorHandler, methodNotAllowed, notFoundHandler } from './errors.js';
+import logger from './middleware/logger.js';
 import docsRouter from './swagger.js';
 
 const app = express();
 
+// JSON з відступами: відповідь, відкрита в браузері після надсилання форми,
+// читається без додаткових інструментів.
+app.set('json spaces', 2);
+
+app.use(logger);
+
+// Swagger UI віддає лише сторінки й статичні файли, тож інші методи — 405.
+app.use('/docs', (req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD') return next();
+  methodNotAllowed('GET')(req, res);
+});
 app.use('/docs', docsRouter);
 
 // Перевірка стану: чи живий сервер і чи відповідає база.
-app.get('/health', async (req, res) => {
-  try {
-    await db.one('SELECT 1');
-    res.json({ status: 'ok', database: 'up' });
-  } catch {
-    res.status(503).json({ status: 'error', database: 'down' });
-  }
-});
+app.route('/health')
+  .get(async (req, res) => {
+    try {
+      await db.one('SELECT 1');
+      res.json({ status: 'ok', database: 'up' });
+    } catch {
+      res.status(503).json({ status: 'error', database: 'down' });
+    }
+  })
+  .all(methodNotAllowed('GET'));
+
+app.use(notFoundHandler);
+app.use(errorHandler);
 
 export default app;
