@@ -6,6 +6,11 @@ info:
     Облік речей: назва, опис і фото. Ресурс — річ (`/items`),
     її фото — підресурс (`/items/{id}/photo`).
 
+    Формат тіла запиту клієнт обирає заголовком `Content-Type`. Операція
+    приймає кожен формат, у якому можна передати її дані; фото передається
+    лише в `multipart/form-data`. Якщо тіла немає або формат не з переліку
+    для операції, сервер відповідає `415`.
+
     Для будь-якого описаного шляху непідтримуваний метод дає `405`
     із заголовком `Allow`; невідомий шлях дає `404`.
 
@@ -70,6 +75,9 @@ paths:
       operationId: createItem
       requestBody:
         required: true
+        description: |
+          Формат обирається заголовком `Content-Type`. Фото можна передати лише
+          в `multipart/form-data` — саме його надсилає форма реєстрації.
         content:
           multipart/form-data:
             schema:
@@ -90,6 +98,12 @@ paths:
                   format: binary
                   description: Необов'язкове фото — JPEG, PNG або WebP, до 5 МБ
               additionalProperties: false
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ItemCreate'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemCreate'
       responses:
         '201':
           description: Річ зареєстровано
@@ -135,8 +149,15 @@ paths:
       operationId: updateItem
       requestBody:
         required: true
+        description: Формат обирається заголовком `Content-Type`; файли не приймаються.
         content:
           application/json:
+            schema:
+              $ref: '#/components/schemas/ItemUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ItemUpdate'
+          multipart/form-data:
             schema:
               $ref: '#/components/schemas/ItemUpdate'
       responses:
@@ -356,6 +377,22 @@ components:
           type: string
           format: date-time
 
+    ItemCreate:
+      type: object
+      description: Реєстрація без фото
+      required: [name]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Назва; пробіли на початку й у кінці обрізаються
+        description:
+          type: string
+          maxLength: 2000
+          description: Опис; якщо немає — порожній рядок
+
     ItemUpdate:
       type: object
       description: Хоча б одне з полів
@@ -442,11 +479,11 @@ components:
             error: METHOD_NOT_ALLOWED
             message: Method PUT is not allowed for /items
     UnsupportedMediaType:
-      description: Тіло запиту не в тому форматі
+      description: Тіла немає або його `Content-Type` не з переліку форматів операції
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
           example:
             error: UNSUPPORTED_MEDIA_TYPE
-            message: Request body must be multipart/form-data
+            message: 'Request body must be one of: application/json, application/x-www-form-urlencoded, multipart/form-data'
