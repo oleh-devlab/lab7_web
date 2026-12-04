@@ -1,0 +1,50 @@
+services:
+  server:
+    build:
+      context: .
+    env_file: ./.env
+    # Значення з .env підставляються в аргументи commander.
+    command:
+      - node
+      - src/server.js
+      - --host
+      - ${SERVER_HOST}
+      - --port
+      - ${NODE_DOCKER_PORT}
+      - --photos
+      - ${PHOTOS_DIR}
+    ports:
+      - ${NODE_LOCAL_PORT:-8080}:${NODE_DOCKER_PORT}
+    volumes:
+      # Фото зберігаються в томі й не зникають після docker compose down.
+      - photos:${PHOTOS_DIR}
+    depends_on:
+      db:
+        # Чекати, доки база реально прийматиме з'єднання.
+        condition: service_healthy
+
+  db:
+    image: postgres:17
+    restart: always
+    user: postgres
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+    volumes:
+      # Том зберігає дані бази між перезапусками.
+      - db-data:/var/lib/postgresql/data
+      # Скрипт виконується лише при першому створенні бази.
+      - ./db/initdb.sql:/docker-entrypoint-initdb.d/init.sql
+    # Порт відкритий лише для інших контейнерів, назовні не публікується.
+    expose:
+      - 5432
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  db-data:
+  photos:
