@@ -1,0 +1,452 @@
+openapi: 3.0.3
+info:
+  title: Inventory service
+  version: 1.0.0
+  description: |
+    Облік речей: назва, опис і фото. Ресурс — річ (`/items`),
+    її фото — підресурс (`/items/{id}/photo`).
+
+    Для будь-якого описаного шляху непідтримуваний метод дає `405`
+    із заголовком `Allow`; невідомий шлях дає `404`.
+
+tags:
+  - name: Items
+    description: Речі та їхні фото
+  - name: Forms
+    description: HTML-форми для браузера
+  - name: Service
+    description: Службові маршрути
+
+paths:
+  /forms/register:
+    get:
+      tags: [Forms]
+      summary: Форма реєстрації речі
+      operationId: getRegisterForm
+      responses:
+        '200':
+          description: HTML-сторінка з формою, що надсилає `POST /items`
+          content:
+            text/html:
+              schema:
+                type: string
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+
+  /forms/search:
+    get:
+      tags: [Forms]
+      summary: Форма пошуку речі за ідентифікатором
+      operationId: getSearchForm
+      responses:
+        '200':
+          description: HTML-сторінка з формою, що надсилає `GET /search`
+          content:
+            text/html:
+              schema:
+                type: string
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+
+  /items:
+    get:
+      tags: [Items]
+      summary: Перелік усіх речей
+      operationId: listItems
+      responses:
+        '200':
+          description: Усі речі, упорядковані за ідентифікатором
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Item'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+    post:
+      tags: [Items]
+      summary: Зареєструвати нову річ
+      operationId: createItem
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                  description: Назва; пробіли на початку й у кінці обрізаються
+                description:
+                  type: string
+                  maxLength: 2000
+                  description: Опис; якщо немає — порожній рядок
+                photo:
+                  type: string
+                  format: binary
+                  description: Необов'язкове фото — JPEG, PNG або WebP, до 5 МБ
+              additionalProperties: false
+      responses:
+        '201':
+          description: Річ зареєстровано
+          headers:
+            Location:
+              description: Адреса нової речі, `/items/{id}`
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+
+  /items/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ItemId'
+    get:
+      tags: [Items]
+      summary: Інформація про одну річ
+      operationId: getItem
+      responses:
+        '200':
+          description: Річ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/ItemNotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+    patch:
+      tags: [Items]
+      summary: Змінити назву та/або опис
+      operationId: updateItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemUpdate'
+      responses:
+        '200':
+          description: Змінена річ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/ItemNotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+    delete:
+      tags: [Items]
+      summary: Видалити річ з обліку разом із фото
+      operationId: deleteItem
+      responses:
+        '204':
+          description: Річ видалено
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/ItemNotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+
+  /items/{id}/photo:
+    parameters:
+      - $ref: '#/components/parameters/ItemId'
+    get:
+      tags: [Items]
+      summary: Фото речі
+      description: 'Віддається з `Content-Disposition: inline`, тож браузер показує зображення.'
+      operationId: getPhoto
+      responses:
+        '200':
+          description: Зображення
+          headers:
+            Cache-Control:
+              description: '`no-cache` — браузер перевіряє актуальність через `ETag`'
+              schema:
+                type: string
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/ItemOrPhotoNotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+    put:
+      tags: [Items]
+      summary: Завантажити або замінити фото
+      operationId: putPhoto
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo]
+              properties:
+                photo:
+                  type: string
+                  format: binary
+                  description: JPEG, PNG або WebP, до 5 МБ
+              additionalProperties: false
+      responses:
+        '201':
+          description: Фото завантажено вперше
+          headers:
+            Location:
+              description: Адреса фото, `/items/{id}/photo`
+              schema:
+                type: string
+        '204':
+          description: Попереднє фото замінено
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/ItemNotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+
+  /search:
+    get:
+      tags: [Items]
+      summary: Пошук речі за ідентифікатором (форма пошуку)
+      operationId: searchItem
+      parameters:
+        - name: id
+          in: query
+          required: true
+          description: Ідентифікатор речі
+          schema:
+            type: string
+            pattern: '^[0-9]+$'
+            example: '1'
+        - name: includePhoto
+          in: query
+          required: false
+          allowEmptyValue: true
+          description: |
+            Якщо параметр присутній (браузер надсилає `on`), у відповіді є `photoUrl`;
+            якщо відсутній — поля `photoUrl` немає.
+          schema:
+            type: string
+            example: 'on'
+      responses:
+        '200':
+          description: Знайдена річ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResult'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/ItemNotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+
+  /health:
+    get:
+      tags: [Service]
+      summary: Стан сервера і бази
+      operationId: health
+      responses:
+        '200':
+          description: Сервер працює, база доступна
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '503':
+          description: База недоступна
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+
+components:
+  parameters:
+    ItemId:
+      name: id
+      in: path
+      required: true
+      description: Ідентифікатор речі — ціле число ≥ 1
+      schema:
+        type: integer
+        minimum: 1
+
+  schemas:
+    Item:
+      type: object
+      required: [id, name, description, photoUrl, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Ноутбук Lenovo
+        description:
+          type: string
+          example: Аудиторія 105
+        photoUrl:
+          type: string
+          nullable: true
+          description: Повна адреса фото; `null`, якщо фото немає
+          example: http://localhost:8080/items/1/photo
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    SearchResult:
+      description: Як `Item`, але `photoUrl` є лише з параметром `includePhoto`
+      type: object
+      required: [id, name, description, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        photoUrl:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ItemUpdate:
+      type: object
+      description: Хоча б одне з полів
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+          description: Машиночитаний код помилки
+          enum:
+            - VALIDATION_ERROR
+            - ITEM_NOT_FOUND
+            - PHOTO_NOT_FOUND
+            - NOT_FOUND
+            - METHOD_NOT_ALLOWED
+            - UNSUPPORTED_MEDIA_TYPE
+            - INTERNAL_ERROR
+        message:
+          type: string
+          description: Пояснення для людини
+
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [ok, error]
+        database:
+          type: string
+          enum: [up, down]
+
+  responses:
+    ValidationError:
+      description: Некоректні дані запиту
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: VALIDATION_ERROR
+            message: Field "name" is required
+    ItemNotFound:
+      description: Речі з таким ідентифікатором немає
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: ITEM_NOT_FOUND
+            message: Item 42 not found
+    ItemOrPhotoNotFound:
+      description: Речі немає (`ITEM_NOT_FOUND`) або фото ще не завантажене (`PHOTO_NOT_FOUND`)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: PHOTO_NOT_FOUND
+            message: Item 1 has no photo
+    MethodNotAllowed:
+      description: Метод не підтримується для цього шляху
+      headers:
+        Allow:
+          description: Дозволені методи
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: METHOD_NOT_ALLOWED
+            message: Method PUT is not allowed for /items
+    UnsupportedMediaType:
+      description: Тіло запиту не в тому форматі
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: UNSUPPORTED_MEDIA_TYPE
+            message: Request body must be multipart/form-data
