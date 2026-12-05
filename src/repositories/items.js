@@ -48,3 +48,8 @@ export function replacePhoto(id, photoFile) {
     return current.photo_file;
   });
 }
+
+// Повертає { photo_file } видаленої речі або null, якщо її не було.
+export function remove(id) {
+  return db.oneOrNone('DELETE FROM items WHERE id = $1 RETURNING photo_file', [id]);
+}

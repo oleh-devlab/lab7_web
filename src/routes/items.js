@@ -97,6 +97,15 @@ async function updateItem(req, res) {
   res.json(toItem(row, req));
 }
 
+async function deleteItem(req, res) {
+  const id = parseId(req.params.id);
+  const deleted = id === null ? null : await itemsRepo.remove(id);
+  if (!deleted) throw itemNotFound(req.params.id);
+  // Фото без запису в базі нікому не належить — видаляємо й файл.
+  await deletePhoto(deleted.photo_file);
+  res.sendStatus(204);
+}
+
 async function getPhoto(req, res, next) {
   const row = await loadItem(req.params.id);
   if (!row.photo_file) throw photoNotFound(req.params.id);
@@ -165,7 +174,8 @@ router.route('/')
 router.route('/:id')
   .get(getItem)
   .patch(parseBody(UPDATE_FORMATS), updateItem)
-  .all(methodNotAllowed('GET', 'PATCH'));
+  .delete(deleteItem)
+  .all(methodNotAllowed('GET', 'PATCH', 'DELETE'));
 
 router.route('/:id/photo')
   .get(getPhoto)
