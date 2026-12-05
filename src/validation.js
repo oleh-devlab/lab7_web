@@ -44,3 +44,18 @@ export function validateDescription(description) {
   }
   return description;
 }
+
+// Найбільше значення типу integer у PostgreSQL.
+const INT_MAX = 2147483647;
+
+// Ідентифікатор — ціле число ≥ 1 у десятковому записі.
+// Повертає null для чисел, більших за INT_MAX: такої речі в базі
+// бути не може, тож обробник відповідає 404, а не надсилає запит,
+// на який PostgreSQL дав би помилку переповнення.
+export function parseId(value) {
+  if (typeof value !== 'string' || !/^[0-9]+$/.test(value) || Number(value) < 1) {
+    throw badRequest('Item id must be an integer greater than or equal to 1');
+  }
+  const id = Number(value);
+  return id > INT_MAX ? null : id;
+}

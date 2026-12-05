@@ -13,3 +13,7 @@ export function insert(name, description, photoFile) {
 export function findAll() {
   return db.any(`SELECT ${COLUMNS} FROM items ORDER BY id`);
 }
+
+export function findById(id) {
+  return db.oneOrNone(`SELECT ${COLUMNS} FROM items WHERE id = $1`, [id]);
+}

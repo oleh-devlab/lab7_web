@@ -1,10 +1,11 @@
 import express from 'express';
-import { methodNotAllowed } from '../errors.js';
+import { itemNotFound, methodNotAllowed } from '../errors.js';
 import { parseBody } from '../middleware/body.js';
 import { deletePhoto, savePhoto } from '../photos.js';
 import * as itemsRepo from '../repositories/items.js';
 import {
   checkFields,
+  parseId,
   rejectTextPhoto,
   validateDescription,
   validateName,
@@ -58,11 +59,28 @@ async function createItem(req, res) {
     .json(toItem(row, req));
 }
 
+// Річ за id з параметра шляху або 404.
+async function loadItem(rawId) {
+  const id = parseId(rawId);
+  const row = id === null ? null : await itemsRepo.findById(id);
+  if (!row) throw itemNotFound(rawId);
+  return row;
+}
+
+async function getItem(req, res) {
+  const row = await loadItem(req.params.id);
+  res.json(toItem(row, req));
+}
+
 const router = express.Router();
 
 router.route('/')
   .get(listItems)
   .post(parseBody(CREATE_FORMATS, { fileField: 'photo' }), createItem)
   .all(methodNotAllowed('GET', 'POST'));
+
+router.route('/:id')
+  .get(getItem)
+  .all(methodNotAllowed('GET'));
 
 export default router;
