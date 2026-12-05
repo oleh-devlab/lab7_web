@@ -17,3 +17,16 @@ export function findAll() {
 export function findById(id) {
   return db.oneOrNone(`SELECT ${COLUMNS} FROM items WHERE id = $1`, [id]);
 }
+
+// null у полі означає «не змінювати»: COALESCE залишає попереднє значення.
+export function updateFields(id, { name = null, description = null }) {
+  return db.oneOrNone(
+    `UPDATE items
+        SET name = COALESCE($2, name),
+            description = COALESCE($3, description),
+            updated_at = now()
+      WHERE id = $1
+      RETURNING ${COLUMNS}`,
+    [id, name, description],
+  );
+}

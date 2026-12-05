@@ -1,5 +1,5 @@
 import express from 'express';
-import { itemNotFound, methodNotAllowed } from '../errors.js';
+import { badRequest, itemNotFound, methodNotAllowed } from '../errors.js';
 import { parseBody } from '../middleware/body.js';
 import { deletePhoto, savePhoto } from '../photos.js';
 import * as itemsRepo from '../repositories/items.js';
@@ -14,6 +14,10 @@ import {
 // Реєстрація: форма з файлом (multipart), форма без файлів (urlencoded)
 // або JSON. Фото можна передати лише в multipart.
 const CREATE_FORMATS = ['multipart/form-data', 'application/x-www-form-urlencoded', 'application/json'];
+
+// Зміна назви чи опису: дані лише текстові, тож годиться будь-який
+// із трьох форматів; файли тут не приймаються (фото змінює PUT).
+const UPDATE_FORMATS = ['application/json', 'application/x-www-form-urlencoded', 'multipart/form-data'];
 
 // Рядок таблиці -> об'єкт Item зі специфікації. Ім'я файлу назовні
 // не віддається: клієнт отримує лише адресу фото.
@@ -72,6 +76,23 @@ async function getItem(req, res) {
   res.json(toItem(row, req));
 }
 
+async function updateItem(req, res) {
+  checkFields(req.body, ['name', 'description']);
+  const fields = {};
+  if (req.body.name !== undefined) fields.name = validateName(req.body.name);
+  if (req.body.description !== undefined) {
+    fields.description = validateDescription(req.body.description);
+  }
+  if (Object.keys(fields).length === 0) {
+    throw badRequest('At least one of the fields "name", "description" is required');
+  }
+
+  const id = parseId(req.params.id);
+  const row = id === null ? null : await itemsRepo.updateFields(id, fields);
+  if (!row) throw itemNotFound(req.params.id);
+  res.json(toItem(row, req));
+}
+
 const router = express.Router();
 
 router.route('/')
@@ -81,6 +102,7 @@ router.route('/')
 
 router.route('/:id')
   .get(getItem)
-  .all(methodNotAllowed('GET'));
+  .patch(parseBody(UPDATE_FORMATS), updateItem)
+  .all(methodNotAllowed('GET', 'PATCH'));
 
 export default router;
