@@ -4,6 +4,7 @@ import { errorHandler, methodNotAllowed, notFoundHandler } from './errors.js';
 import logger from './middleware/logger.js';
 import formsRouter from './routes/forms.js';
 import itemsRouter from './routes/items.js';
+import searchRouter from './routes/search.js';
 import docsRouter from './swagger.js';
 
 const app = express();
@@ -35,6 +36,7 @@ app.route('/health')
 
 app.use('/forms', formsRouter);
 app.use('/items', itemsRouter);
+app.use('/search', searchRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

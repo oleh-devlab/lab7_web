@@ -15,4 +15,8 @@ router.route('/register')
   .get(sendForm('RegisterForm.html'))
   .all(methodNotAllowed('GET'));
 
+router.route('/search')
+  .get(sendForm('SearchForm.html'))
+  .all(methodNotAllowed('GET'));
+
 export default router;
