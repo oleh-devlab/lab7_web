@@ -132,7 +132,7 @@ paths:
       operationId: getItem
       responses:
         '200':
-          description: Річ
+          description: Річ знайдено; повна інформація з посиланням на фото
           content:
             application/json:
               schema:
@@ -162,7 +162,7 @@ paths:
               $ref: '#/components/schemas/ItemUpdate'
       responses:
         '200':
-          description: Змінена річ
+          description: Назву та/або опис змінено; річ після зміни
           content:
             application/json:
               schema:
@@ -199,7 +199,7 @@ paths:
       operationId: getPhoto
       responses:
         '200':
-          description: Зображення
+          description: Фото речі у форматі, в якому його завантажили
           headers:
             Cache-Control:
               description: '`no-cache` — браузер перевіряє актуальність через `ETag`'
@@ -286,7 +286,7 @@ paths:
             example: 'on'
       responses:
         '200':
-          description: Знайдена річ
+          description: Річ знайдено; `photoUrl` є лише з параметром `includePhoto`
           content:
             application/json:
               schema:
