@@ -29,6 +29,11 @@ export function toItem(row, req) {
   };
 }
 
+async function listItems(req, res) {
+  const rows = await itemsRepo.findAll();
+  res.json(rows.map((row) => toItem(row, req)));
+}
+
 async function createItem(req, res) {
   rejectTextPhoto(req.body);
   checkFields(req.body, ['name', 'description']);
@@ -56,7 +61,8 @@ async function createItem(req, res) {
 const router = express.Router();
 
 router.route('/')
+  .get(listItems)
   .post(parseBody(CREATE_FORMATS, { fileField: 'photo' }), createItem)
-  .all(methodNotAllowed('POST'));
+  .all(methodNotAllowed('GET', 'POST'));
 
 export default router;

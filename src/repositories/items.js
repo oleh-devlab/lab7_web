@@ -9,3 +9,7 @@ export function insert(name, description, photoFile) {
     [name, description, photoFile],
   );
 }
+
+export function findAll() {
+  return db.any(`SELECT ${COLUMNS} FROM items ORDER BY id`);
+}
