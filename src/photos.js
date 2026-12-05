@@ -23,6 +23,12 @@ export async function savePhoto(file) {
   return fileName;
 }
 
+// MIME-тип за розширенням, яке сервер сам дав файлу під час збереження.
+export function photoMimeType(fileName) {
+  const ext = path.extname(fileName).slice(1);
+  return FORMATS.find((f) => f.ext === ext)?.mime ?? 'application/octet-stream';
+}
+
 // Видаляє файл; відсутній файл — не помилка (мета однаково досягнута).
 export async function deletePhoto(fileName) {
   if (!fileName) return;

@@ -30,3 +30,21 @@ export function updateFields(id, { name = null, description = null }) {
     [id, name, description],
   );
 }
+
+// Ставить нове фото і повертає ім'я попереднього файлу (null, якщо фото
+// не було) або undefined, якщо речі немає. Транзакція з FOR UPDATE не дає
+// двом одночасним замінам прочитати одне й те саме «попереднє» фото.
+export function replacePhoto(id, photoFile) {
+  return db.tx(async (t) => {
+    const current = await t.oneOrNone(
+      'SELECT photo_file FROM items WHERE id = $1 FOR UPDATE',
+      [id],
+    );
+    if (!current) return undefined;
+    await t.none(
+      'UPDATE items SET photo_file = $2, updated_at = now() WHERE id = $1',
+      [id, photoFile],
+    );
+    return current.photo_file;
+  });
+}

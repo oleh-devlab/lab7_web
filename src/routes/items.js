@@ -1,7 +1,8 @@
 import express from 'express';
-import { badRequest, itemNotFound, methodNotAllowed } from '../errors.js';
+import { config } from '../config.js';
+import { badRequest, itemNotFound, methodNotAllowed, photoNotFound } from '../errors.js';
 import { parseBody } from '../middleware/body.js';
-import { deletePhoto, savePhoto } from '../photos.js';
+import { deletePhoto, photoMimeType, savePhoto } from '../photos.js';
 import * as itemsRepo from '../repositories/items.js';
 import {
   checkFields,
@@ -18,6 +19,9 @@ const CREATE_FORMATS = ['multipart/form-data', 'application/x-www-form-urlencode
 // Зміна назви чи опису: дані лише текстові, тож годиться будь-який
 // із трьох форматів; файли тут не приймаються (фото змінює PUT).
 const UPDATE_FORMATS = ['application/json', 'application/x-www-form-urlencoded', 'multipart/form-data'];
+
+// Заміна фото: файл можна передати лише в multipart.
+const PHOTO_FORMATS = ['multipart/form-data'];
 
 // Рядок таблиці -> об'єкт Item зі специфікації. Ім'я файлу назовні
 // не віддається: клієнт отримує лише адресу фото.
@@ -93,6 +97,64 @@ async function updateItem(req, res) {
   res.json(toItem(row, req));
 }
 
+async function getPhoto(req, res, next) {
+  const row = await loadItem(req.params.id);
+  if (!row.photo_file) throw photoNotFound(req.params.id);
+
+  res.sendFile(row.photo_file, {
+    root: config.photosDir,
+    headers: {
+      'Content-Type': photoMimeType(row.photo_file),
+      // inline: показати в браузері, а не пропонувати завантажити.
+      'Content-Disposition': 'inline',
+      // Адреса фото після заміни та сама, тож браузер щоразу перевіряє
+      // актуальність кешу через ETag, який sendFile ставить сам.
+      'Cache-Control': 'no-cache',
+    },
+  }, (err) => {
+    if (!err) return;
+    // Запис у базі є, а файлу на диску немає.
+    if (err.code === 'ENOENT') {
+      console.error(`Photo file ${row.photo_file} of item ${row.id} is missing`);
+      return next(photoNotFound(req.params.id));
+    }
+    next(err);
+  });
+}
+
+async function putPhoto(req, res) {
+  rejectTextPhoto(req.body);
+  checkFields(req.body, []);
+  if (!req.file) throw badRequest('Field "photo" with a file is required');
+
+  const id = parseId(req.params.id);
+  // Не записувати файл для речі, якої немає.
+  if (id === null || !(await itemsRepo.findById(id))) throw itemNotFound(req.params.id);
+
+  // Спершу новий файл, потім запис у базі, і лише тоді видалення старого:
+  // на будь-якому кроці збою річ лишається з робочим фото.
+  const photoFile = await savePhoto(req.file);
+  let previous;
+  try {
+    previous = await itemsRepo.replacePhoto(id, photoFile);
+  } catch (err) {
+    await deletePhoto(photoFile);
+    throw err;
+  }
+  if (previous === undefined) {
+    // Річ видалили між перевіркою і заміною.
+    await deletePhoto(photoFile);
+    throw itemNotFound(req.params.id);
+  }
+  await deletePhoto(previous);
+
+  if (previous === null) {
+    res.status(201).location(`/items/${id}/photo`).end();
+  } else {
+    res.sendStatus(204);
+  }
+}
+
 const router = express.Router();
 
 router.route('/')
@@ -104,5 +166,10 @@ router.route('/:id')
   .get(getItem)
   .patch(parseBody(UPDATE_FORMATS), updateItem)
   .all(methodNotAllowed('GET', 'PATCH'));
+
+router.route('/:id/photo')
+  .get(getPhoto)
+  .put(parseBody(PHOTO_FORMATS, { fileField: 'photo' }), putPhoto)
+  .all(methodNotAllowed('GET', 'PUT'));
 
 export default router;
