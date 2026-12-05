@@ -50,8 +50,8 @@ export function errorHandler(err, req, res, next) {
     return res.status(err.status).json({ error: err.error, message: err.message });
   }
 
-  // Помилки express.json(): непідтримуване кодування тіла — 415,
-  // битий JSON чи завелике тіло — 400.
+  // Помилки express.json() і express.urlencoded(): непідтримуване кодування
+  // тіла — 415, битий JSON, завелике тіло чи забагато полів — 400.
   if (err.type === 'charset.unsupported' || err.type === 'encoding.unsupported') {
     return res.status(415).json({ error: 'UNSUPPORTED_MEDIA_TYPE', message: err.message });
   }
@@ -59,6 +59,12 @@ export function errorHandler(err, req, res, next) {
     return res.status(400).json({
       error: 'VALIDATION_ERROR',
       message: 'Request body is not valid JSON',
+    });
+  }
+  if (err.type === 'parameters.too.many') {
+    return res.status(400).json({
+      error: 'VALIDATION_ERROR',
+      message: 'Request body has too many fields',
     });
   }
   if (err.type === 'entity.too.large') {

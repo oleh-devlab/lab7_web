@@ -2,6 +2,8 @@ import express from 'express';
 import { db } from './db.js';
 import { errorHandler, methodNotAllowed, notFoundHandler } from './errors.js';
 import logger from './middleware/logger.js';
+import formsRouter from './routes/forms.js';
+import itemsRouter from './routes/items.js';
 import docsRouter from './swagger.js';
 
 const app = express();
@@ -30,6 +32,9 @@ app.route('/health')
     }
   })
   .all(methodNotAllowed('GET'));
+
+app.use('/forms', formsRouter);
+app.use('/items', itemsRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

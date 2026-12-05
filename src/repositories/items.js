@@ -1,0 +1,11 @@
+import { db } from '../db.js';
+
+const COLUMNS = 'id, name, description, photo_file, created_at, updated_at';
+
+export function insert(name, description, photoFile) {
+  return db.one(
+    `INSERT INTO items (name, description, photo_file) VALUES ($1, $2, $3)
+     RETURNING ${COLUMNS}`,
+    [name, description, photoFile],
+  );
+}
