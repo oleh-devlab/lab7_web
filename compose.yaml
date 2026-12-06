@@ -61,6 +61,10 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+      # Під час запуску перевіряти щосекунди, щоб сервер не чекав
+      # першої перевірки 10 с після того, як база вже готова.
+      start_period: 30s
+      start_interval: 1s
 
 volumes:
   db-data:
