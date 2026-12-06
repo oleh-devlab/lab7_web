@@ -1,0 +1,4 @@
+{
+  "watch": ["src", "openapi.yaml"],
+  "ext": "js,yaml"
+}

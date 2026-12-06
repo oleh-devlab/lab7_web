@@ -2,10 +2,17 @@ services:
   server:
     build:
       context: .
+      # Образ для розробки: з nodemon (див. Dockerfile).
+      target: dev
     env_file: ./.env
+    # nodemon запускає сервер і перезапускає його після зміни файлів.
+    # --inspect вмикає інспектор Node.js; 0.0.0.0 — щоб до нього можна було
+    # під'єднатися ззовні контейнера, а не лише зсередини.
     # Значення з .env підставляються в аргументи commander.
     command:
-      - node
+      - npx
+      - nodemon
+      - --inspect=0.0.0.0:${INSPECT_PORT:-9229}
       - src/server.js
       - --host
       - ${SERVER_HOST}
@@ -15,9 +22,19 @@ services:
       - ${PHOTOS_DIR}
     ports:
       - ${NODE_LOCAL_PORT:-8080}:${NODE_DOCKER_PORT}
+      # Порт інспектора відкритий лише на 127.0.0.1 хоста: хто під'єднався
+      # до інспектора, може виконати будь-який код у процесі сервера.
+      - 127.0.0.1:${INSPECT_PORT:-9229}:${INSPECT_PORT:-9229}
     volumes:
       # Фото зберігаються в томі й не зникають після docker compose down.
       - photos:${PHOTOS_DIR}
+      # Код з диска (bind mount) поверх скопійованого в образ: nodemon
+      # бачить зміни одразу. Монтуються лише ці шляхи, а не весь проєкт,
+      # щоб не перекрити node_modules, встановлені в образі.
+      - ./src:/usr/src/app/src:ro
+      - ./forms:/usr/src/app/forms:ro
+      - ./openapi.yaml:/usr/src/app/openapi.yaml:ro
+      - ./nodemon.json:/usr/src/app/nodemon.json:ro
     depends_on:
       db:
         # Чекати, доки база реально прийматиме з'єднання.

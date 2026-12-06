@@ -23,6 +23,7 @@ docker compose up --build
 | `NODE_DOCKER_PORT` | порт сервера всередині контейнера (аргумент `--port`) |
 | `NODE_LOCAL_PORT` | порт на хості, за яким доступний сервер (типово 8080) |
 | `PHOTOS_DIR` | директорія для фото в контейнері (аргумент `--photos`) |
+| `INSPECT_PORT` | порт інспектора Node.js (типово 9229), відкритий лише на `127.0.0.1` |
 
 Сервер доступний за адресою <http://localhost:8080>,
 документація Swagger UI — <http://localhost:8080/docs>.
@@ -142,6 +143,10 @@ node src/server.js --host <host> --port <port> --photos <dir>
 ```
 
 Усі три параметри обов'язкові. Директорія для фото створюється, якщо її ще немає.
+
+## Розробка
+
+Робочий образ без devDependencies і nodemon: `docker build --target prod .`
 
 ## Зупинка
 
