@@ -2,8 +2,6 @@ services:
   server:
     build:
       context: .
-      # Образ для розробки: з nodemon (див. Dockerfile).
-      target: dev
     env_file: ./.env
     # nodemon запускає сервер і перезапускає його після зміни файлів.
     # --inspect вмикає інспектор Node.js; 0.0.0.0 — щоб до нього можна було

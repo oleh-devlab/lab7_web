@@ -144,10 +144,6 @@ node src/server.js --host <host> --port <port> --photos <dir>
 
 Усі три параметри обов'язкові. Директорія для фото створюється, якщо її ще немає.
 
-## Розробка
-
-Робочий образ без devDependencies і nodemon: `docker build --target prod .`
-
 ## Зупинка
 
 ```bash
